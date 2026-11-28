@@ -1058,6 +1058,7 @@ export class SessionService {
     const session = this.get(id);
     if (!session) throw new Error('SESSION_NOT_FOUND');
     if (session.status !== 'finished') throw new Error('LEVEL_NOT_FINISHED');
+    if (session.stage >= 10) throw new Error('TOURNAMENT_COMPLETE');
     session.stage += 1;
     session.status = 'waiting';
     session.paused = false;

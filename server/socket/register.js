@@ -26,7 +26,7 @@ export function registerSocketHandlers(io, { sessions }) {
   io.on('connection', (socket) => {
     if (socket.data.user) {
       socket.on('host:control', ({ sessionId, action, stage, targets }, ack = () => {}) => {
-        if (socket.data.user.role !== 'admin') return ack({ ok: false, error: 'ADMIN_ONLY' });
+        if (action === 'challenge' && socket.data.user.role !== 'admin') return ack({ ok: false, error: 'ADMIN_ONLY' });
         try {
           const existing = sessions.get(sessionId);
           if (!existing || existing.host.username !== socket.data.user.username) throw new Error('SESSION_NOT_FOUND');

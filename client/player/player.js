@@ -191,7 +191,7 @@ function renderControls(state) {
     if (state.status === 'waiting') buttons.push(['config', 'Config', 'secondary']);
   }
   if (isPlaying) buttons.push([state.paused ? 'resume' : 'pause', state.paused ? 'Resume' : 'Pause', 'secondary']);
-  if (isFinished) buttons.push(['next', 'Next level', 'primary']);
+  if (isFinished && state.stage < 10) buttons.push(['next', 'Next level', 'primary']);
 
   // Levels with frequent animation/state broadcasts (notably Level 6 UFO)
   // update the controller many times per second. Replacing the controls DOM
@@ -294,7 +294,9 @@ function updateController(state) {
     hint.textContent = 'Choose the missing square · R LEFT · G MIDDLE · B RIGHT';
   }
   if (mine.completed) setFeedback('You finished — ' + ordinal(mine.place) + ' place!', 'success');
-  else if (state.status === 'finished') setFeedback('Level complete. Next level is ready.', 'success');
+  else if (state.status === 'finished') setFeedback(state.stage >= 10
+    ? 'Tournament complete. Review results on the host screen.'
+    : 'Level complete. Next level is ready.', 'success');
   else if (state.paused) setFeedback('Game paused', 'warning');
   else if (state.status === 'waiting') setFeedback('Waiting for the game to start', '');
   else if (!mine.activeForRound) setFeedback('Ready for the next level', '');
