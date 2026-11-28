@@ -52,6 +52,8 @@ function reportRenderDebug() {
   const canvas = game?.canvas;
   console.debug('[render-debug] host render health', {
     stage: currentState?.stage,
+    diceRoundId: currentState?.stage === 2 ? currentState.diceRoundId : null,
+    diceValues: currentState?.stage === 2 ? currentState.diceValues : null,
     stateUpdatesPerSecond: renderDebug.stateUpdates,
     scaleResizeEvents: renderDebug.resizeEvents,
     scaleSize: game ? { width: game.scale.gameSize.width, height: game.scale.gameSize.height } : null,
@@ -748,8 +750,6 @@ function applyState(state) {
         const misses = player.burgerStack?.missId || 0;
         const previousMisses = before.burgerStack?.missId || 0;
         if (misses > previousMisses) playWrongAnswerSound();
-      } else if (player.roundFeedback === 'wrong' && before.roundFeedback !== 'wrong') {
-        playWrongAnswerSound();
       }
     }
   }
@@ -854,12 +854,12 @@ class RGBScene extends Phaser.Scene {
     this.ufoOptions=[0,1,2].map(()=>this.add.image(0,0,'ufo-1').setVisible(false));
     this.ufoOptionLabels=['R · LEFT','G · MIDDLE','B · RIGHT'].map(t=>this.add.text(0,0,t,{fontSize:'16px',fontStyle:'bold',color:'#e2e8f0'}).setOrigin(.5));
     this.playerTexts = [];
-    this.diceGraphics = this.add.graphics();
+    this.diceGraphics = this.add.graphics().setDepth(1);
     this.diceNumbers = [0, 1, 2].map(() => this.add.text(0, 0, '', {
       fontSize: '72px', fontStyle: 'bold', color: '#111827'
-    }).setOrigin(0.5));
+    }).setOrigin(0.5).setDepth(10));
     this.diceLabels = ['LEFT · R', 'MIDDLE · G', 'RIGHT · B'].map((label) =>
-      this.add.text(0, 0, label, { fontSize: '18px', fontStyle: 'bold', color: '#cbd5e1' }).setOrigin(0.5)
+      this.add.text(0, 0, label, { fontSize: '18px', fontStyle: 'bold', color: '#cbd5e1' }).setOrigin(0.5).setDepth(11)
     );
     this.matrixCells = Array.from({ length: 9 }, () => this.add.text(0, 0, '', {
       fontSize: '28px', fontStyle: 'bold', color: '#f8fafc', align: 'center',
@@ -1035,6 +1035,9 @@ class RGBScene extends Phaser.Scene {
       this.piePointer?.setVisible(false);
       this.pieHud?.setVisible(false);
       this.pieKnife?.setVisible(false).setAlpha(1).setScale(1);
+      // Rebuild size-dependent graphics and positions when entering a new
+      // stage. The socket update path no longer forces Phaser to resize.
+      this.layout(this.scale.width, this.scale.height);
     }
     const isDice = state.stage === 2;
     const isRace = state.stage === 3;
@@ -1157,6 +1160,11 @@ class RGBScene extends Phaser.Scene {
     });
     if (isDice && state.diceRoundId !== this.lastDiceRound) {
       this.lastDiceRound = state.diceRoundId;
+      if (renderDebugEnabled) console.debug('[dice-debug] animate roll', {
+        roundId: state.diceRoundId,
+        values: state.diceValues,
+        objects: this.diceNumbers.map((item) => ({ active: item.active, visible: item.visible, text: item.text, x: item.x, y: item.y, depth: item.depth }))
+      });
       this.animateDiceRoll(state.diceValues || []);
     }
     this.diceLabels.forEach((item) => item.setVisible(isDice));
@@ -1299,7 +1307,10 @@ async function createRoom() {
     else $('#error').textContent = ack.error;
   }));
   socket.on('game:state', applyState);
-  socket.on('host:player-feedback', showPlayerFeedback);
+  socket.on('host:player-feedback', (feedback) => {
+    if (feedback?.kind === 'wrong') playWrongAnswerSound();
+    showPlayerFeedback(feedback);
+  });
 
   game?.destroy(true);
   game = new Phaser.Game({
