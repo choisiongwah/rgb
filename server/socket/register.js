@@ -8,7 +8,7 @@ const inputSchema = z.object({
 });
 const joinSchema = z.object({ name: z.string().trim().min(1).max(20), character: z.enum(['astronaut', 'racer', 'hazmat']).optional(), avatar: z.string().max(180000).regex(/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/).nullable().optional() });
 const controlSchema = z.discriminatedUnion('action', [
-  z.object({ action: z.enum(['start', 'reset', 'finish', 'next', 'pause', 'resume', 'end']) }),
+  z.object({ action: z.enum(['start', 'reset', 'finish', 'next', 'pause', 'resume', 'end', 'review', 'restart']) }),
   z.object({ action: z.literal('configure'), target: z.number().int() }),
   z.object({ action: z.literal('configure-all'), targets: z.record(z.string(), z.number().int()) })
 ]);
@@ -103,6 +103,8 @@ export function registerSocketHandlers(io, { sessions }) {
         else if (action === 'end') session = sessions.endGame(id, token);
         else if (action === 'finish') session = sessions.finishLevel(id, token);
         else if (action === 'next') session = sessions.nextLevel(id);
+        else if (action === 'review') session = sessions.reviewResults(id, token);
+        else if (action === 'restart') session = sessions.restartGameByController(id, token);
         else if (action === 'pause') session = sessions.setPaused(id, true);
         else if (action === 'resume') session = sessions.setPaused(id, false);
         else if (action === 'configure') session = sessions.configure(id, token, target);

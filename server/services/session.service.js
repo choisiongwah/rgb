@@ -880,9 +880,10 @@ export class SessionService {
     return active.length > 0 && active.every((player) => player.completed);
   }
 
-  reviewResults(id) {
+  reviewResults(id, controllerToken = null) {
     const session = this.get(id);
     if (!session) throw new Error('SESSION_NOT_FOUND');
+    if (controllerToken) this.assertController(session, this.getSlot(id, controllerToken));
     if (session.stage !== 10 || session.status !== 'finished') throw new Error('RESULTS_NOT_READY');
     session.finalResults = session.players
       .filter((player) => player.joined)
@@ -898,6 +899,14 @@ export class SessionService {
     session.status = 'results';
     session.paused = false;
     return session;
+  }
+
+  restartGameByController(id, token) {
+    const session = this.get(id);
+    if (!session) throw new Error('SESSION_NOT_FOUND');
+    this.assertController(session, this.getSlot(id, token));
+    if (session.status !== 'results') throw new Error('RESULTS_NOT_READY');
+    return this.endGame(id, token);
   }
 
   finishLevel(id, token) {

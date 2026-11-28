@@ -181,9 +181,14 @@ function renderControls(state) {
   const controls = root.querySelector('#controls');
   if (!controls) return;
   const isFinished = state.status === 'finished';
+  const isResults = state.status === 'results';
   const isPlaying = state.status === 'playing';
   const buttons = [];
-  if (isController) {
+  if (isController && isResults) {
+    buttons.push(['restart', 'Restart game', 'primary']);
+  } else if (isController && isFinished && state.stage === 10) {
+    buttons.push(['review', 'Review results', 'primary']);
+  } else if (isController) {
     if (state.status === 'waiting') buttons.push(['start', 'Start level', 'primary']);
     if (isPlaying && state.stage === 1) buttons.push(['finish', 'Finish level', 'danger']);
     if (state.status !== 'waiting') buttons.push(['reset', 'Reset level', 'danger']);
@@ -213,6 +218,8 @@ function renderControls(state) {
       const latest = latestState || state;
       if (action === 'end') {
         if (window.confirm('End this game and return everyone to Level 1? All scores from this game will be cleared.')) emitControl('end');
+      } else if (action === 'restart') {
+        if (window.confirm('Restart the tournament with the same players? All scores will be cleared.')) emitControl('restart');
       } else if (action === 'config') {
         const panel = root.querySelector('#config-panel');
         const values = {
@@ -275,25 +282,26 @@ function updateController(state) {
   });
   const sequence = root.querySelector('#sequence');
   const hint = root.querySelector('#input-hint');
-  sequence.hidden = individualScreen || isMatrix;
-  hint.hidden = individualScreen || isMatrix;
+  sequence.hidden = individualScreen || isMatrix || state.status === 'results';
+  hint.hidden = individualScreen || isMatrix || state.status === 'results';
   for (const selector of ['#race-screen','#burger-quiz','#pie-screen','#flappy-screen','#burger-builder-screen','#burger-stack-screen','#knife-wheel-screen','#island-screen']) {
     const element = root.querySelector(selector);
     if (element) element.hidden = true;
   }
-  root.querySelector('.pad').hidden = false;
+  root.querySelector('.pad').hidden = state.status === 'results';
   root.querySelector('.pad').classList.toggle('burger-stack-pad', isBurgerStack);
   if (isDice || isUfo) {
     sequence.hidden = false;
     hint.hidden = false;
     sequence.innerHTML = '<span>R</span><span>G</span><span>B</span>';
     hint.textContent = isUfo ? 'R = LEFT UFO  ·  G = MIDDLE UFO  ·  B = RIGHT UFO' : 'R = LEFT  ·  G = MIDDLE  ·  B = RIGHT';
-  } else if (isMatrix) {
+  } else if (isMatrix && state.status !== 'results') {
     sequence.hidden = false;
     hint.hidden = false;
     hint.textContent = 'Choose the missing square · R LEFT · G MIDDLE · B RIGHT';
   }
-  if (mine.completed) setFeedback('You finished — ' + ordinal(mine.place) + ' place!', 'success');
+  if (state.status === 'results') setFeedback('Final results are on the game screen. Restart the game?', 'success');
+  else if (mine.completed) setFeedback('You finished — ' + ordinal(mine.place) + ' place!', 'success');
   else if (state.status === 'finished') setFeedback(state.stage >= 10
     ? 'Tournament complete. Review results on the host screen.'
     : 'Level complete. Next level is ready.', 'success');
