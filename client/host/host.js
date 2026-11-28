@@ -33,6 +33,30 @@ let raceAudioContext;
 let raceEngineOscillator;
 let raceEngineGain;
 let levelSelectionPending = false;
+const renderDebugEnabled = new URLSearchParams(window.location.search).has('debugRender');
+const renderDebug = { stateUpdates: 0, resizeEvents: 0, lastReportAt: 0 };
+
+function reportRenderDebug() {
+  if (!renderDebugEnabled) return;
+  renderDebug.stateUpdates += 1;
+  const now = performance.now();
+  if (now - renderDebug.lastReportAt < 1000) return;
+
+  const root = $('#game-root');
+  const canvas = game?.canvas;
+  console.debug('[render-debug] host render health', {
+    stage: currentState?.stage,
+    stateUpdatesPerSecond: renderDebug.stateUpdates,
+    scaleResizeEvents: renderDebug.resizeEvents,
+    scaleSize: game ? { width: game.scale.gameSize.width, height: game.scale.gameSize.height } : null,
+    containerSize: root ? { width: root.clientWidth, height: root.clientHeight } : null,
+    canvasBackingSize: canvas ? { width: canvas.width, height: canvas.height } : null,
+    canvasDisplaySize: canvas ? { width: canvas.clientWidth, height: canvas.clientHeight } : null
+  });
+  renderDebug.stateUpdates = 0;
+  renderDebug.resizeEvents = 0;
+  renderDebug.lastReportAt = now;
+}
 
 function show(user) {
   $('#login').hidden = true;
@@ -626,6 +650,7 @@ function renderIndividualBoard(board, state, player) {
 function applyState(state) {
   const previousState = currentState;
   currentState = state;
+  reportRenderDebug();
   // Play one short error cue when a player's answer changes into a wrong
   // result. Level 5 already has its own failure-ID cue, so avoid doubling it.
   if (previousState && previousState.id === state.id && previousState.stage === state.stage && true) {
@@ -671,24 +696,16 @@ function applyState(state) {
       if (!game || requestId !== renderRequestId) return;
       const latestState = currentState || state;
       const latestIsIndividual = [3,4,5,7,8,9].includes(latestState.stage);
-      const root = $('#game-root');
       // The room mode class owns visibility. Do not toggle the Phaser canvas
       // itself: display:none can leave the Scale Manager with stale dimensions
       // when returning from an individual-column level.
       if (latestIsIndividual) return;
-      const width = Math.max(320, root.clientWidth || window.innerWidth);
-      const height = Math.max(220, root.clientHeight || Math.round(window.innerHeight * 0.7));
       game.canvas.style.visibility = 'visible';
       scene.scene.setActive(true);
       scene.scene.setVisible(true);
-      const scaleSize = game.scale.gameSize;
-      if (!scaleSize || scaleSize.width !== width || scaleSize.height !== height) {
-        game.scale.resize(width, height);
-        scene.layout(width, height);
-      }
       // State was already applied synchronously above. This frame only
-      // reconciles canvas dimensions; reapplying the same state here used to
-      // redraw animated scenes twice for every socket broadcast.
+      // reconciles canvas visibility. Phaser.Scale.RESIZE handles real parent
+      // size changes and the scene's resize listener updates its layout.
     });
   }
 }
@@ -1195,6 +1212,9 @@ async function createRoom() {
     backgroundColor: '#111827',
     scale: { mode: Phaser.Scale.RESIZE, width: 1200, height: 700 },
     scene: [RGBScene]
+  });
+  game.scale.on('resize', () => {
+    if (renderDebugEnabled) renderDebug.resizeEvents += 1;
   });
   game.events.once('ready', () => {
     const root = $('#game-root');
